@@ -1,0 +1,6 @@
+node_modules/
+*.log
+*.csv
+.vscode/
+.env
+test-results.txt

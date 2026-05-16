@@ -1,0 +1,56 @@
+# 个人助手 / 本地配置
+.claude/
+
+# Node.js
+node_modules/
+npm-debug.log*
+*.log
+
+# 环境变量文件
+.env
+.env.local
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 编辑器与 IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# 运行时录制与处理后的数据
+data/
+data_lerobot/
+data_block/
+offline_align/data_raw/
+offline_align/dji_raw/
+offline_align/blockset/
+offline_align/blockdji/
+
+# Manus SDK 厂商包（需单独下载，详见 scripts/manus_sdk_client/README.md）
+ManusSDK_v3.1.1/
+
+# C++ manus_sdk_client 构建产物
+scripts/manus_sdk_client/bin/
+scripts/manus_sdk_client/obj/
+scripts/manus_sdk_client/*.vcxproj.user
+scripts/manus_sdk_client/*.vcxproj.filters
+
+# 工具脚本临时文件
+tools/__pycache__/
+tools/data_backup/
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+
+# 大型 PDF 与本地测试产物
+*.pdf
+test-results.txt
+*.csv
+dataform.txt
+
+# exe导出临时目录
+.codex_tmp/

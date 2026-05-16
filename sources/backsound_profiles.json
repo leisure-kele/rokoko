@@ -1,0 +1,153 @@
+{
+  "designVersion": "collector_spread_signature_v2",
+  "generatedAtIso": "2026-05-08T11:41:50.626638Z",
+  "sampleRateHz": 48000,
+  "durationS": 3.0,
+  "signatureStartS": 0.5,
+  "signatureDurationS": 2.5,
+  "carrierBandHz": [
+    4200.0,
+    14200.0
+  ],
+  "matchBandHz": [
+    3500.0,
+    14500.0
+  ],
+  "chipDurationS": 0.024,
+  "syncHeadDurationS": 0.18,
+  "profiles": [
+    {
+      "collectorId": "collector_01",
+      "signatureSeed": 202605061417,
+      "backsoundUrl": "/sources/backsound/collector_01.mp3",
+      "mp3Path": "sources/backsound/collector_01.mp3",
+      "jsonPath": "sources/backsound/collector_01.json",
+      "rms": 0.14357303082942963,
+      "bandEnergyRatio": 0.9997730041350323,
+      "highEnergyRatio": 2.4599737399764526e-07,
+      "autoSidelobe": 0.014626350833777913
+    },
+    {
+      "collectorId": "collector_02",
+      "signatureSeed": 202605061280,
+      "backsoundUrl": "/sources/backsound/collector_02.mp3",
+      "mp3Path": "sources/backsound/collector_02.mp3",
+      "jsonPath": "sources/backsound/collector_02.json",
+      "rms": 0.15333358943462372,
+      "bandEnergyRatio": 0.9997933922671722,
+      "highEnergyRatio": 5.911857268963378e-07,
+      "autoSidelobe": 0.019998332366483785
+    },
+    {
+      "collectorId": "collector_03",
+      "signatureSeed": 202605061414,
+      "backsoundUrl": "/sources/backsound/collector_03.mp3",
+      "mp3Path": "sources/backsound/collector_03.mp3",
+      "jsonPath": "sources/backsound/collector_03.json",
+      "rms": 0.16280972957611084,
+      "bandEnergyRatio": 0.9997478958673838,
+      "highEnergyRatio": 4.6369402428709115e-07,
+      "autoSidelobe": 0.018359800941807225
+    },
+    {
+      "collectorId": "collector_04",
+      "signatureSeed": 202605060824,
+      "backsoundUrl": "/sources/backsound/collector_04.mp3",
+      "mp3Path": "sources/backsound/collector_04.mp3",
+      "jsonPath": "sources/backsound/collector_04.json",
+      "rms": 0.14304359257221222,
+      "bandEnergyRatio": 0.9998628979649286,
+      "highEnergyRatio": 7.17767788056246e-07,
+      "autoSidelobe": 0.01983511671479983
+    },
+    {
+      "collectorId": "collector_05",
+      "signatureSeed": 202605060235,
+      "backsoundUrl": "/sources/backsound/collector_05.mp3",
+      "mp3Path": "sources/backsound/collector_05.mp3",
+      "jsonPath": "sources/backsound/collector_05.json",
+      "rms": 0.14263419806957245,
+      "bandEnergyRatio": 0.9999547396603747,
+      "highEnergyRatio": 3.2812163381304395e-07,
+      "autoSidelobe": 0.017857818657971106
+    },
+    {
+      "collectorId": "collector_06",
+      "signatureSeed": 202605061375,
+      "backsoundUrl": "/sources/backsound/collector_06.mp3",
+      "mp3Path": "sources/backsound/collector_06.mp3",
+      "jsonPath": "sources/backsound/collector_06.json",
+      "rms": 0.1537512242794037,
+      "bandEnergyRatio": 0.9998627053715045,
+      "highEnergyRatio": 5.596293946740996e-07,
+      "autoSidelobe": 0.01727544756147398
+    },
+    {
+      "collectorId": "collector_07",
+      "signatureSeed": 202605061393,
+      "backsoundUrl": "/sources/backsound/collector_07.mp3",
+      "mp3Path": "sources/backsound/collector_07.mp3",
+      "jsonPath": "sources/backsound/collector_07.json",
+      "rms": 0.15978649258613586,
+      "bandEnergyRatio": 0.9997943019959359,
+      "highEnergyRatio": 6.002040523139125e-07,
+      "autoSidelobe": 0.018276802452249042
+    },
+    {
+      "collectorId": "collector_08",
+      "signatureSeed": 202605060271,
+      "backsoundUrl": "/sources/backsound/collector_08.mp3",
+      "mp3Path": "sources/backsound/collector_08.mp3",
+      "jsonPath": "sources/backsound/collector_08.json",
+      "rms": 0.16117507219314575,
+      "bandEnergyRatio": 0.9997961119427378,
+      "highEnergyRatio": 5.920752679761937e-07,
+      "autoSidelobe": 0.017356785075017526
+    }
+  ],
+  "orthogonalityReport": {
+    "worstPair": [
+      "collector_02",
+      "collector_03"
+    ],
+    "metrics": {
+      "rawWaveformNccPeak": 0.03563516510142911,
+      "bandpassedNccPeak": 0.035509123136012184,
+      "spectralFeatureNccPeak": 0.06944735927220717,
+      "mp3RoundtripNccPeak": 0.0355063598457201,
+      "augmentedWorstNccPeak": 0.04380415674703864
+    },
+    "pairCount": 28,
+    "thresholds": {
+      "rawWaveformNccPeak": 0.075,
+      "bandpassedNccPeak": 0.085,
+      "spectralFeatureNccPeak": 0.12,
+      "mp3RoundtripNccPeak": 0.11,
+      "augmentedWorstNccPeak": 0.16
+    }
+  },
+  "selectionReport": {
+    "candidateSeedBase": 202605060000,
+    "candidateCount": 2048,
+    "evaluated": 2048,
+    "usable": 2048,
+    "skippedByPrefilter": 0,
+    "shortlistLimit": 96,
+    "exactPairEvaluations": 2784,
+    "exactPairCacheSize": 3128,
+    "localReplacement": {
+      "replacementCount": 1,
+      "replacements": [
+        {
+          "slot": 2,
+          "oldSeed": 202605060342,
+          "newSeed": 202605061280,
+          "oldScore": 0.5884373327521732,
+          "newScore": 0.5787279939350598
+        }
+      ],
+      "exactPairEvaluations": 6144,
+      "finalWorstBasicScore": 0.5787279939350598
+    }
+  }
+}

@@ -1,0 +1,34 @@
+backend:
+  tactile:
+    left:
+      serial_port: COM18
+    right:
+      serial_port: COM19
+
+collection_mode: direct
+
+frontend:
+  collection:
+    auto_tactile_calibration_on_start: false
+  audio:
+    volume:
+      start_recording: 10
+      stop_recording: 10
+      backsound: 10
+
+offline:
+  export_format: raw
+  raw:
+    export_mcap_to_mp4_enabled: true
+    target_width: 1344
+    target_height: 756
+    target_fps: 30
+  lerobot:
+    task_name: lero_smoke
+    chunks_size: 100
+    data_files_size_in_mb: 256
+    video_files_size_in_mb: 512
+    metadata_buffer_size: 20
+  master_timeline_fps: 60.0
+  discard_tail_seconds: 0.0
+  dji_roles: [head, left, right]

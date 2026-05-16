@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>矩侨触觉手套 - 实时热力图可视化</title>
+  <style>
+    :root {
+      --edge-gap: clamp(12px, 1.1vw, 22px);
+      --inner-gap: clamp(10px, 0.9vw, 16px);
+      --panel-radius: 18px;
+      --surface-bg: rgba(255, 255, 255, 0.05);
+      --surface-border: rgba(255, 255, 255, 0.12);
+      --surface-shadow: 0 24px 60px rgba(0, 0, 0, 0.38);
+      --control-height: clamp(56px, calc(100vh / 15), 86px);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      font-family: 'Bahnschrift', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+      background: #000;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .visualization-stage {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(circle at top left, rgba(72, 72, 72, 0.24), transparent 30%),
+        linear-gradient(180deg, #0b0b0b 0%, #000 100%);
+      overflow: hidden;
+    }
+
+    .layout-left {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: var(--inner-gap);
+      flex: 0 0 75%;
+      min-width: 0;
+      padding: var(--edge-gap);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      background: #000;
+    }
+
+    .layout-right {
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 25%;
+      min-width: 0;
+      gap: var(--inner-gap);
+      padding: var(--edge-gap);
+      background: linear-gradient(180deg, rgba(18, 18, 18, 0.96), rgba(4, 4, 4, 0.98));
+    }
+
+    .sidebar-top {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: var(--control-height);
+      gap: var(--inner-gap);
+      flex: 0 0 calc(var(--control-height) * 4 + var(--inner-gap) * 3);
+      min-height: calc(var(--control-height) * 4 + var(--inner-gap) * 3);
+    }
+
+    .control-button {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      color: #fff;
+      font-size: clamp(14px, 0.95vw, 18px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(10px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .control-button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .control-button--start {
+      background: linear-gradient(135deg, rgba(25, 126, 76, 0.48), rgba(10, 44, 25, 0.42));
+    }
+
+    .control-button--start.is-recording {
+      border-color: rgba(255, 138, 138, 0.72);
+      background: linear-gradient(135deg, rgba(214, 38, 38, 0.86), rgba(112, 12, 12, 0.78));
+      box-shadow: 0 0 0 1px rgba(255, 120, 120, 0.16), 0 18px 42px rgba(190, 24, 24, 0.36);
+      opacity: 1;
+    }
+
+    .control-button--stop {
+      background: linear-gradient(135deg, rgba(150, 58, 58, 0.48), rgba(54, 18, 18, 0.42));
+    }
+
+    .control-button--fail-last {
+      background: linear-gradient(135deg, rgba(176, 92, 44, 0.55), rgba(67, 27, 15, 0.46));
+    }
+
+    .block-stats {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: clamp(13px, 0.86vw, 16px);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .block-stats[hidden] {
+      display: none;
+    }
+
+    .control-button--replay {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, rgba(54, 98, 150, 0.48), rgba(18, 34, 54, 0.42));
+    }
+
+    .sidebar-bottom {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: var(--panel-radius);
+      background: var(--surface-bg);
+      border: 1px solid var(--surface-border);
+      box-shadow: var(--surface-shadow);
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+    }
+
+    .view-switcher {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      flex: 0 0 auto;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--panel-radius);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
+      box-shadow: var(--surface-shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .view-toggle {
+      min-height: 44px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(255, 255, 255, 0.76);
+      font-size: clamp(12px, 0.82vw, 15px);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+
+    .view-toggle.is-active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .view-stack {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      border-radius: var(--panel-radius);
+      background: var(--surface-bg);
+      border: 1px solid var(--surface-border);
+      box-shadow: var(--surface-shadow);
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+    }
+
+    .view-panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .view-panel.is-active {
+      display: flex;
+    }
+
+    .view-panel--overview {
+      overflow: hidden;
+    }
+
+    .view-panel--raw {
+      padding: 0;
+    }
+
+    .view-panel--unity {
+      padding: 0;
+    }
+
+    .stream-slot-unity {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .overlay-stack {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: var(--inner-gap);
+      padding: var(--edge-gap);
+      overflow: auto;
+    }
+
+    .hands-strip {
+      width: 100%;
+      margin-left: 0;
+    }
+
+    .calibration-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 48px;
+    }
+
+    .calibration-button {
+      min-width: min(100%, 220px);
+      min-height: 44px;
+      padding: 0 20px;
+      border: 1px solid rgba(110, 196, 255, 0.34);
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(34, 117, 189, 0.34), rgba(18, 57, 101, 0.28));
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+      color: #f4fbff;
+      font-size: clamp(12px, 0.85vw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .calibration-button.is-active {
+      border-color: rgba(157, 225, 255, 0.58);
+      background: linear-gradient(135deg, rgba(56, 149, 225, 0.56), rgba(22, 80, 138, 0.42));
+    }
+
+    .hands-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--inner-gap);
+    }
+
+    .hand-panel {
+      position: relative;
+      border-radius: var(--panel-radius);
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: var(--surface-shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    .hand-crop {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      overflow: hidden;
+      background: #090909;
+    }
+
+    .hand-crop > canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      display: block;
+      background: #111;
+      cursor: crosshair;
+    }
+
+    .stream-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040404;
+    }
+
+    .stream-slot-unity > .stream-card {
+      position: absolute;
+      inset: 0;
+    }
+
+    .video-frame-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050505;
+    }
+
+    .video-frame {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #050505;
+    }
+
+    .stream-slot-unity .video-frame {
+      object-fit: cover;
+    }
+
+    .video-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.78);
+      font-size: clamp(14px, 1vw, 16px);
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, rgba(20, 20, 20, 0.45), rgba(0, 0, 0, 0.78));
+    }
+
+    .broadcast-panel {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      color: #fff;
+      text-align: right;
+      pointer-events: none;
+      margin-top: auto;
+    }
+
+    .broadcast-item {
+      font-size: clamp(13px, 1.05vw, 18px);
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    .broadcast-label {
+      opacity: 0.82;
+    }
+
+    .broadcast-value {
+      font-weight: 600;
+    }
+
+    .connection-status {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ccc;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .connection-status.connected {
+      background: #4caf50;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .tooltip {
+      position: fixed;
+      background: rgba(0, 0, 0, 0.9);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 1000;
+      display: none;
+      max-width: 200px;
+      word-wrap: break-word;
+    }
+
+    .raw-data-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 12px 14px 14px;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .raw-data-caption {
+      flex: 0 0 auto;
+      margin-bottom: 10px;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .raw-data-warning {
+      flex: 0 0 auto;
+      margin-bottom: 8px;
+      color: #ff4d4f;
+      font-size: clamp(12px, 0.8vw, 15px);
+      font-weight: 700;
+      line-height: 1.35;
+      white-space: pre-wrap;
+    }
+
+    .raw-data-warning[hidden] {
+      display: none;
+    }
+
+    .raw-data-stream {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.92);
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: clamp(7px, 0.55vw, 10px);
+      line-height: 1.18;
+      white-space: pre;
+      word-break: normal;
+      tab-size: 2;
+    }
+
+    .aux-ui {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      :root {
+        --panel-radius: 16px;
+        --control-height: 64px;
+      }
+
+      .visualization-stage {
+        flex-direction: column;
+      }
+
+      .layout-left {
+        flex: 0 0 58vh;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .layout-right {
+        flex: 1 1 auto;
+      }
+    }
+
+    @media (max-width: 720px) {
+      :root {
+        --edge-gap: 10px;
+        --inner-gap: 8px;
+        --panel-radius: 14px;
+        --control-height: 56px;
+      }
+
+      .sidebar-top,
+      .view-switcher {
+        gap: 8px;
+      }
+
+      .control-button,
+      .view-toggle,
+      .broadcast-item {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="visualization-stage">
+    <section class="layout-left" aria-label="主数据显示区域">
+      <div class="view-switcher" role="tablist" aria-label="主显示方案切换">
+        <button
+          type="button"
+          class="view-toggle is-active"
+          data-view="raw"
+          role="tab"
+          aria-selected="true"
+          aria-controls="view-raw"
+        >
+          原始数据流
+        </button>
+        <button
+          type="button"
+          class="view-toggle"
+          data-view="unity"
+          role="tab"
+          aria-selected="false"
+          aria-controls="view-unity"
+        >
+          Unity
+        </button>
+      </div>
+
+      <div class="view-stack">
+        <section id="view-raw" class="view-panel view-panel--raw is-active" role="tabpanel" aria-label="原始数据流">
+          <div class="raw-data-panel">
+            <div id="raw-data-warning" class="raw-data-warning" hidden></div>
+            <pre id="raw-data-combined" class="raw-data-stream">等待传感器数据...</pre>
+          </div>
+          <pre id="raw-data-stream" style="display:none"></pre>
+        </section>
+
+        <section id="view-unity" class="view-panel view-panel--unity" role="tabpanel" aria-label="Unity 视频流" hidden>
+          <div id="unity-stage" class="stream-slot-unity"></div>
+        </section>
+      </div>
+    </section>
+
+    <aside class="layout-right" aria-label="采集控制与数据显示区域">
+      <div class="sidebar-top">
+        <button id="recording-start-button" type="button" class="control-button control-button--start">开始采集</button>
+        <button id="recording-stop-button" type="button" class="control-button control-button--stop" disabled>结束采集</button>
+        <button id="recording-operation-fail-last-button" type="button" class="control-button control-button--fail-last" data-fail-reason-code="operation_failed" data-fail-reason="operator clicked 操作fail" disabled>操作fail</button>
+        <button id="recording-other-fail-last-button" type="button" class="control-button control-button--fail-last" data-fail-reason-code="other_failed" data-fail-reason="operator clicked 其他fail" disabled>其他fail</button>
+        <a href="/replay.html" class="control-button control-button--replay">数据回放</a>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="overlay-stack">
+          <div class="hands-strip">
+            <div class="hand-panel">
+              <div class="hand-crop">
+                <canvas id="canvas-left" width="600" height="600"></canvas>
+              </div>
+            </div>
+
+            <div class="hand-panel">
+              <div class="hand-crop">
+                <canvas id="canvas-right" width="600" height="600"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="calibration-row">
+            <button id="calibration-button" type="button" class="calibration-button">Calibration</button>
+          </div>
+
+          <div id="broadcast-panel" class="broadcast-panel" aria-live="polite"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="aux-ui" aria-hidden="true">
+    <span class="connection-status" id="status"></span>
+    <span id="status-text">连接中...</span>
+    <label class="video-toggle">
+      <input type="checkbox" id="video-fixed-layout" checked />
+      固定布局
+    </label>
+    <div id="video-source-filters" class="video-filters"></div>
+    <div id="aux-video-sources"></div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/heatmap.js"></script>
+  <script src="/js/video-streams.js"></script>
+  <script src="/js/raw-data-panel.js"></script>
+  <script src="/js/recording-audio.js"></script>
+  <script src="/config/default.js"></script>
+  <script>
+    // ============= 传感器布局和工具函数 =============
+    const handRenderers = window.TactileHeatmap.createHandRenderers();
+
+    // ============= WebSocket 连接管理 =============
+
+    const socket = io({
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 5
+    });
+
+    let pendingUpdates = {};
+    let animationFrameId = null;
+    const tactileTimeline = [];
+    const MAX_TIMELINE_SIZE = 500;
+    const START_RECORDING_CUE_URL = '/sources/start_recording.mp3';
+    const STOP_RECORDING_CUE_URL = '/sources/stop_recording.mp3';
+    const directCalibrationPromptModeConfig = window.XGLOVE_DEFAULT_CONFIG?.directCalibrationPromptMode;
+    const frontendCollectionConfig = window.XGLOVE_DEFAULT_CONFIG?.frontend?.collection;
+    const frontendAudioVolumeConfig = window.XGLOVE_DEFAULT_CONFIG?.frontend?.audio?.volume;
+    if (typeof frontendCollectionConfig?.autoTactileCalibrationOnStart !== 'boolean') {
+      throw new Error('缺少 frontend.collection.auto_tactile_calibration_on_start 配置');
+    }
+    if (typeof directCalibrationPromptModeConfig !== 'boolean') {
+      throw new Error('Missing collection_mode config');
+    }
+    if (!Number.isFinite(Number(frontendAudioVolumeConfig?.startRecording))
+      || !Number.isFinite(Number(frontendAudioVolumeConfig?.stopRecording))
+      || !Number.isFinite(Number(frontendAudioVolumeConfig?.backsound))) {
+      throw new Error('Missing frontend.audio.volume config');
+    }
+    const AUTO_TACTILE_CALIBRATION_ON_RECORDING_START = frontendCollectionConfig.autoTactileCalibrationOnStart;
+    const DIRECT_CALIBRATION_PROMPT_MODE = directCalibrationPromptModeConfig;
+    const AUDIO_VOLUME_INTENSITY = {
+      startRecording: Number(frontendAudioVolumeConfig.startRecording),
+      stopRecording: Number(frontendAudioVolumeConfig.stopRecording),
+      backsound: Number(frontendAudioVolumeConfig.backsound)
+    };
+    const CALIBRATION_ACK_TIMEOUT_MS = 8000;
+    const startRecordingButton = document.getElementById('recording-start-button');
+    const stopRecordingButton = document.getElementById('recording-stop-button');
+    const failLastRecordingButtons = Array.from(document.querySelectorAll('[data-fail-reason-code]'));
+    const replayButton = document.querySelector('.control-button--replay');
+    const blockStatsEl = document.createElement('div');
+    blockStatsEl.id = 'block-stats';
+    blockStatsEl.className = 'block-stats';
+    blockStatsEl.hidden = true;
+    if (replayButton && replayButton.parentElement) {
+      replayButton.parentElement.insertBefore(blockStatsEl, replayButton);
+    }
+    const calibrationButton = document.getElementById('calibration-button');
+    const rightViewButtons = Array.from(document.querySelectorAll('.view-toggle'));
+    const rightViewPanels = new Map([
+      ['raw', document.getElementById('view-raw')],
+      ['unity', document.getElementById('view-unity')]
+    ]);
+    let activeRightView = 'raw';
+    let lastRecordingStatus = { status: 'idle' };
+    let recordingUiPhaseOverride = '';
+    let lastCalibrationStatus = { active: false, appliedAt: 0 };
+    let lastCalibrationWarning = '';
+    let calibrationRequestPending = false;
+    let failLastRequestPending = false;
+    let backsoundProfileReady = false;
+    let backsoundProfileError = '';
+    const BACKSOUND_DESIGN_VERSION = 'collector_spread_signature_v2';
+    const DEFAULT_BACKSOUND_PROFILE = {
+      collectorId: 'collector_01',
+      signatureSeed: 20260428,
+      backsoundUrl: '/sources/backsound/collector_01.mp3',
+      designVersion: BACKSOUND_DESIGN_VERSION,
+      signatureStartS: 0.5,
+      signatureDurationS: 2.5,
+      matchBandHz: [3500, 14500],
+    };
+
+    function resolveCollectorIdFromQuery() {
+      const params = new URLSearchParams(window.location.search);
+      const rawParam = params.get('collector');
+      const rawCollector = (rawParam || '01').trim().toLowerCase();
+      const normalizedNumber = rawCollector.replace(/^collector[_-]?/, '');
+      const parsed = /^\d{1,2}$/.test(normalizedNumber)
+        ? Number.parseInt(normalizedNumber, 10)
+        : Number.NaN;
+      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 8) {
+        return `collector_${String(parsed).padStart(2, '0')}`;
+      }
+      if (rawParam && rawParam.trim()) {
+        throw new Error(`非法 collector 参数：${rawParam}，只支持 01-08`);
+      }
+      return DEFAULT_BACKSOUND_PROFILE.collectorId;
+    }
+
+    function normalizeManifestProfile(manifest, profile) {
+      if (!profile || typeof profile !== 'object') {
+        throw new Error('backsound profile 缺失');
+      }
+      const matchBandHz = Array.isArray(profile.matchBandHz)
+        ? profile.matchBandHz
+        : (Array.isArray(manifest.matchBandHz) ? manifest.matchBandHz : DEFAULT_BACKSOUND_PROFILE.matchBandHz);
+      const collectorId = profile.collectorId || DEFAULT_BACKSOUND_PROFILE.collectorId;
+      if (!/^collector_0[1-8]$/.test(collectorId)) {
+        throw new Error(`非法 collectorId：${collectorId}`);
+      }
+      const backsoundUrl = profile.backsoundUrl || '';
+      if (backsoundUrl !== `/sources/backsound/${collectorId}.mp3`) {
+        throw new Error(`collector ${collectorId} 的 backsoundUrl 非法`);
+      }
+      const designVersion = manifest.designVersion || profile.designVersion || DEFAULT_BACKSOUND_PROFILE.designVersion;
+      if (designVersion !== BACKSOUND_DESIGN_VERSION) {
+        throw new Error(`backsound designVersion 非法：${designVersion}`);
+      }
+      const signatureSeed = Number(profile.signatureSeed);
+      const signatureStartS = Number(manifest.signatureStartS);
+      const signatureDurationS = Number(manifest.signatureDurationS);
+      const matchBandLowHz = Number(matchBandHz[0]);
+      const matchBandHighHz = Number(matchBandHz[1]);
+      if (!Number.isFinite(signatureSeed)) {
+        throw new Error(`collector ${collectorId} 缺少 signatureSeed`);
+      }
+      if (!Number.isFinite(signatureStartS) || signatureStartS < 0) {
+        throw new Error('backsound manifest 缺少 signatureStartS');
+      }
+      if (!Number.isFinite(signatureDurationS) || signatureDurationS <= 0) {
+        throw new Error('backsound manifest 缺少 signatureDurationS');
+      }
+      if (!Number.isFinite(matchBandLowHz) || !Number.isFinite(matchBandHighHz) || matchBandHighHz <= matchBandLowHz) {
+        throw new Error('backsound manifest matchBandHz 非法');
+      }
+      return {
+        collectorId,
+        signatureSeed,
+        backsoundUrl,
+        designVersion,
+        signatureStartS,
+        signatureDurationS,
+        matchBandHz: [matchBandLowHz, matchBandHighHz],
+      };
+    }
+
+    const recordingAudio = window.RecordingAudio.createRecordingAudioController({
+      socket,
+      backsoundVolumeIntensity: AUDIO_VOLUME_INTENSITY.backsound
+    });
+
+    const rawDataPanel = window.RawDataPanel.createRawDataPanel({
+      streamElementId: 'raw-data-stream'
+    });
+
+    // 统一原始数据面板：触觉 + Manus + Vive 合并渲染
+    const combinedStreamEl = document.getElementById('raw-data-combined');
+    const rawDataWarningEl = document.getElementById('raw-data-warning');
+    const manusLatest = new Map();
+    const viveLatest = new Map();
+    let combinedRafId = null;
+    const DATA_VALIDITY_TIMEOUT_MS = 3000;
+    const DATA_VALIDITY_CHECK_INTERVAL_MS = 500;
+    const DATA_VALIDITY_TEXT = {
+      prefix: '\u9884\u8b66\uff1a',
+      lost: '\u6570\u636e\u4e22\u5931 ',
+      unchanged: '\u6570\u636e\u5e27\u8fde\u7eed3s\u65e0\u53d8\u5316 '
+    };
+    const AUDIO_INPUT_WARNING_CHECK_INTERVAL_MS = 500;
+    const DATA_VALIDITY_STREAMS = [
+      { key: 'tactile:left', label: 'tactile-left' },
+      { key: 'tactile:right', label: 'tactile-right' },
+      { key: 'manus:left', label: 'manus-left' },
+      { key: 'manus:right', label: 'manus-right' },
+      { key: 'vive:left_wrist', label: 'vive-left_wrist' },
+      { key: 'vive:right_wrist', label: 'vive-right_wrist' },
+      { key: 'vive:head', label: 'vive-head' }
+    ];
+    const dataValidityStreams = new Map(DATA_VALIDITY_STREAMS.map((stream) => [
+      stream.key,
+      {
+        ...stream,
+        lastFrameAt: 0,
+        lastChangeAt: 0,
+        signature: ''
+      }
+    ]));
+    let dataValidityTimerId = null;
+    let dataValidityMonitorActive = false;
+    let dataValidityMonitorStartedAt = 0;
+    let audioInputWarningText = '';
+    let audioInputWarningTimerId = null;
+    const backsoundProfileReadyPromise = configureBacksoundProfile();
+
+    recordingAudio.initialize();
+
+    async function configureBacksoundProfile() {
+      try {
+        const requestedCollectorId = resolveCollectorIdFromQuery();
+        const response = await fetch('/sources/backsound_profiles.json', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`无法加载 backsound_profiles.json：HTTP ${response.status}`);
+        }
+        const manifest = await response.json();
+        const profiles = Array.isArray(manifest.profiles) ? manifest.profiles : [];
+        const selected = profiles.find((profile) => profile && profile.collectorId === requestedCollectorId);
+        if (!selected) {
+          throw new Error(`未找到 ${requestedCollectorId} 的 backsound profile`);
+        }
+        const activeProfile = recordingAudio.setBacksoundProfile(normalizeManifestProfile(manifest, selected));
+        backsoundProfileReady = true;
+        backsoundProfileError = '';
+        applyRecordingStatus(lastRecordingStatus);
+        return activeProfile;
+      } catch (error) {
+        backsoundProfileReady = false;
+        backsoundProfileError = error && error.message ? error.message : String(error);
+        console.error('[Recording Audio] backsound profile 配置失败:', error);
+        applyRecordingStatus(lastRecordingStatus);
+        return null;
+      }
+    }
+
+    function scheduleCombinedRender() {
+      if (combinedRafId !== null) return;
+      combinedRafId = requestAnimationFrame(renderCombinedData);
+    }
+
+    function resetDataValidityStreams() {
+      dataValidityStreams.forEach((stream) => {
+        stream.lastFrameAt = 0;
+        stream.lastChangeAt = 0;
+        stream.signature = '';
+      });
+    }
+
+    function renderDataValidityWarning() {
+      if (!rawDataWarningEl) return;
+
+      const messages = [];
+      if (audioInputWarningText) {
+        messages.push(audioInputWarningText);
+      }
+
+      if (dataValidityMonitorActive) {
+        const now = Date.now();
+        const lost = [];
+        const unchanged = [];
+
+        dataValidityStreams.forEach((stream) => {
+          const latestFrameAt = stream.lastFrameAt || dataValidityMonitorStartedAt;
+          if (now - latestFrameAt >= DATA_VALIDITY_TIMEOUT_MS) {
+            lost.push(stream.label);
+            return;
+          }
+
+          if (stream.lastChangeAt > 0 && now - stream.lastChangeAt >= DATA_VALIDITY_TIMEOUT_MS) {
+            unchanged.push(stream.label);
+          }
+        });
+
+        if (lost.length > 0) {
+          messages.push(`${DATA_VALIDITY_TEXT.lost}${lost.join(', ')}`);
+        }
+        if (unchanged.length > 0) {
+          messages.push(`${DATA_VALIDITY_TEXT.unchanged}${unchanged.join(', ')}`);
+        }
+      }
+
+      rawDataWarningEl.textContent = messages.length > 0
+        ? messages.map((message) => `${DATA_VALIDITY_TEXT.prefix}${message}`).join('\n')
+        : '';
+      rawDataWarningEl.hidden = messages.length === 0;
+    }
+
+    function setAudioInputWarningText(message) {
+      const nextMessage = typeof message === 'string' ? message : '';
+      if (audioInputWarningText === nextMessage) {
+        return;
+      }
+      audioInputWarningText = nextMessage;
+      renderDataValidityWarning();
+    }
+
+    function updateAudioInputWarning() {
+      const diagnostics = typeof recordingAudio.getAudioInputDiagnostics === 'function'
+        ? recordingAudio.getAudioInputDiagnostics()
+        : null;
+      if (diagnostics && diagnostics.active) {
+        setAudioInputWarningText(diagnostics.warning || '');
+        if (diagnostics.complete) {
+          setAudioInputWarningMonitorActive(false);
+        }
+        return;
+      }
+      setAudioInputWarningText('');
+    }
+
+    function setAudioInputWarningMonitorActive(active) {
+      if (!active) {
+        if (audioInputWarningTimerId !== null) {
+          window.clearInterval(audioInputWarningTimerId);
+          audioInputWarningTimerId = null;
+        }
+        return;
+      }
+
+      updateAudioInputWarning();
+      if (audioInputWarningTimerId === null) {
+        audioInputWarningTimerId = window.setInterval(
+          updateAudioInputWarning,
+          AUDIO_INPUT_WARNING_CHECK_INTERVAL_MS
+        );
+      }
+    }
+
+    function setDataValidityMonitorActive(active) {
+      if (active === dataValidityMonitorActive) {
+        return;
+      }
+
+      dataValidityMonitorActive = active;
+
+      if (!active) {
+        if (dataValidityTimerId !== null) {
+          window.clearInterval(dataValidityTimerId);
+          dataValidityTimerId = null;
+        }
+        renderDataValidityWarning();
+        return;
+      }
+
+      dataValidityMonitorStartedAt = Date.now();
+      resetDataValidityStreams();
+      renderDataValidityWarning();
+      dataValidityTimerId = window.setInterval(renderDataValidityWarning, DATA_VALIDITY_CHECK_INTERVAL_MS);
+    }
+
+    function noteDataValidityFrame(streamKey, signature) {
+      if (!dataValidityMonitorActive || !dataValidityStreams.has(streamKey)) {
+        return;
+      }
+
+      const stream = dataValidityStreams.get(streamKey);
+      const now = Date.now();
+      const normalizedSignature = typeof signature === 'string'
+        ? signature
+        : JSON.stringify(signature ?? null);
+
+      if (stream.signature !== normalizedSignature) {
+        stream.signature = normalizedSignature;
+        stream.lastChangeAt = now;
+      }
+
+      stream.lastFrameAt = now;
+      if (rawDataWarningEl && !rawDataWarningEl.hidden) {
+        renderDataValidityWarning();
+      }
+    }
+
+    function getTactileDataValidityKey(data) {
+      const device = String(data?.device || '').trim();
+      if (device === '\u5de6\u624b' || device === 'left' || device === 'left_hand') {
+        return 'tactile:left';
+      }
+      if (device === '\u53f3\u624b' || device === 'right' || device === 'right_hand') {
+        return 'tactile:right';
+      }
+      return '';
+    }
+
+    function getViveDataValidityKey(data) {
+      const role = String(data?.role || '').trim();
+      return dataValidityStreams.has(`vive:${role}`) ? `vive:${role}` : '';
+    }
+
+    function buildTactileValiditySignature(data) {
+      return JSON.stringify(Array.isArray(data?.pressureData) ? data.pressureData : []);
+    }
+
+    function buildManusValiditySignature(data) {
+      const bones = Array.isArray(data?.bones) ? data.bones : [];
+      return JSON.stringify(bones.map((bone) => [
+        bone?.name || '',
+        bone?.pos || [],
+        bone?.rot || []
+      ]));
+    }
+
+    function buildViveValiditySignature(data) {
+      const position = data?.position || {};
+      const rotation = data?.orientation || data?.rotation || {};
+      return JSON.stringify([
+        position.x ?? 0,
+        position.y ?? 0,
+        position.z ?? 0,
+        rotation.x ?? 0,
+        rotation.y ?? 0,
+        rotation.z ?? 0,
+        rotation.w ?? 0
+      ]);
+    }
+
+    function formatPressureRows(pressureData, rowSize = 32) {
+      if (!Array.isArray(pressureData) || pressureData.length === 0) {
+        return '[]';
+      }
+
+      const rows = [];
+      for (let start = 0; start < pressureData.length; start += rowSize) {
+        const end = Math.min(start + rowSize, pressureData.length);
+        const label = `${String(start + 1).padStart(3, '0')}-${String(end).padStart(3, '0')}`;
+        const values = pressureData
+          .slice(start, end)
+          .map((value) => String(value).padStart(3, ' '))
+          .join(',');
+        rows.push(`${label}: ${values}`);
+      }
+
+      return rows.join('\n');
+    }
+
+    function renderCombinedData() {
+      combinedRafId = null;
+      if (!combinedStreamEl) return;
+
+      const sections = [];
+
+      // ── 触觉数据 ──
+      const tactileEntries = rawDataPanel.getEntries();
+      if (tactileEntries.length > 0) {
+        sections.push('━━ TACTILE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        tactileEntries.forEach(e => {
+          const stats = e.stats || {};
+          const pd = Array.isArray(e.pressureData) ? e.pressureData : [];
+          const active = pd.reduce((c, v) => c + (Number(v) > 0 ? 1 : 0), 0);
+          sections.push(
+            `${e.device || '未知'} | ${e.formattedTimestamp || '--'} | max ${stats.max ?? 0} | min ${stats.min ?? 0} | avg ${stats.avg ?? 0} | active ${active}\n` +
+            formatPressureRows(pd)
+          );
+        });
+      }
+
+      // ── Manus 骨骼 ──
+      if (manusLatest.size > 0) {
+        sections.push('━━ MANUS SKELETON ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        const handLabel = { 'left': '左手', 'right': '右手' };
+        const sorted = Array.from(manusLatest.values()).sort((a, b) =>
+          (a.hand === 'left' ? 0 : 1) - (b.hand === 'left' ? 0 : 1)
+        );
+        sorted.forEach(d => {
+          const bones = d.bones || [];
+          const ts = typeof d.timestamp === 'number'
+            ? new Date(d.timestamp).toLocaleTimeString('zh-CN', { hour12: false })
+            : '--:--:--';
+          const keyBones = bones.filter(b => {
+            const n = b.name || '';
+            // Manus Core naming: 'l_hand' / 'r_hand' for palm root,
+            // '{l,r}_{thumb,index,middle,ring,pinky}_tip' for fingertips.
+            return n === 'l_hand' || n === 'r_hand' || n.endsWith('_tip');
+          });
+          const bl = keyBones.map(b => {
+            const p = b.pos || [0,0,0];
+            const r = b.rot || [0,0,0,1];
+            return `  ${(b.name||'').padEnd(22)} pos(${p.map(v=>v.toFixed(3)).join(', ')})  rot(${r.map(v=>v.toFixed(2)).join(', ')})`;
+          });
+          sections.push(`${handLabel[d.hand]||d.hand} | ${ts} | ${bones.length} bones\n${bl.join('\n')}`);
+        });
+      }
+
+      // ── Vive Tracker ──
+      if (viveLatest.size > 0) {
+        sections.push('━━ VIVE TRACKER ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        const roleLabel = { 'left_wrist': '左手腕', 'right_wrist': '右手腕', 'head': '头部' };
+        const sorted = Array.from(viveLatest.values()).sort((a, b) =>
+          ({ 'left_wrist': 0, 'right_wrist': 1, 'head': 2 }[a.role] ?? 99) -
+          ({ 'left_wrist': 0, 'right_wrist': 1, 'head': 2 }[b.role] ?? 99)
+        );
+        sorted.forEach(d => {
+          const p = d.position || {};
+          const r = d.orientation || {};
+          const ts = typeof d.timestamp === 'number'
+            ? new Date(d.timestamp * 1000).toLocaleTimeString('zh-CN', { hour12: false })
+            : '--:--:--';
+          sections.push(
+            `${roleLabel[d.role]||d.role} | ${ts}\n` +
+            `  pos: x=${(p.x??0).toFixed(3)}  y=${(p.y??0).toFixed(3)}  z=${(p.z??0).toFixed(3)}\n` +
+            `  rot: x=${(r.x??0).toFixed(3)}  y=${(r.y??0).toFixed(3)}  z=${(r.z??0).toFixed(3)}  w=${(r.w??0).toFixed(3)}`
+          );
+        });
+      }
+
+      combinedStreamEl.textContent = sections.length > 0
+        ? sections.join('\n')
+        : '等待传感器数据...';
+    }
+    const videoStreamManager = window.VideoStreamUI.createVideoStreamManager({
+      filterContainerId: 'video-source-filters',
+      fixedLayoutInputId: 'video-fixed-layout',
+      auxiliaryContainerId: 'aux-video-sources',
+      broadcastPanelId: 'broadcast-panel',
+      layoutTargets: {
+        'unity-main-camera': 'unity-stage'
+      },
+      findClosestTactile
+    });
+
+    initializeRightViewSwitcher();
+    initializeRecordingControls();
+    initializeCalibrationControls();
+
+    function initializeRightViewSwitcher() {
+      rightViewButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const targetView = button.dataset.view || 'overview';
+          setActiveRightView(targetView);
+        });
+      });
+
+      setActiveRightView(activeRightView);
+    }
+
+    function emitCalibrationCaptureAction(payload = {}) {
+      return new Promise((resolve, reject) => {
+        const timeoutId = window.setTimeout(() => {
+          reject(new Error('Calibration 超时，后端未返回结果'));
+        }, CALIBRATION_ACK_TIMEOUT_MS);
+
+        socket.emit('calibration:capture', payload, (response) => {
+          window.clearTimeout(timeoutId);
+
+          if (!response || response.ok !== false) {
+            resolve(response || { ok: true });
+            return;
+          }
+
+          reject(new Error(response.message || 'Calibration 失败'));
+        });
+      });
+    }
+
+    async function captureAutomaticTactileCalibration() {
+      if (!AUTO_TACTILE_CALIBRATION_ON_RECORDING_START) {
+        return null;
+      }
+
+      recordingUiPhaseOverride = 'autoCalibrating';
+      applyRecordingStatus(lastRecordingStatus);
+
+      const response = await emitCalibrationCaptureAction({
+        mode: 'recording_start_auto',
+        allowPartial: true,
+        clearMissingBaselines: true,
+        failIfNoData: false,
+        maxFrameAgeMs: 1000,
+        suppressWarningEvent: true
+      });
+
+      if (response.status) {
+        lastCalibrationStatus = response.status;
+      }
+
+      lastCalibrationWarning = response.warning || '';
+      if (lastCalibrationWarning) {
+        console.warn('[Calibration] 自动清零警告:', lastCalibrationWarning);
+      }
+
+      applyCalibrationButtonState();
+      return response;
+    }
+
+    function initializeRecordingControls() {
+      if (startRecordingButton) {
+        startRecordingButton.addEventListener('click', async () => {
+          if (startRecordingButton.disabled) {
+            return;
+          }
+
+          const previousStatus = lastRecordingStatus;
+          setAudioInputWarningText('');
+          if (DIRECT_CALIBRATION_PROMPT_MODE) {
+            recordingUiPhaseOverride = '';
+            applyRecordingStatus({ ...lastRecordingStatus, status: 'starting' });
+
+            try {
+              await backsoundProfileReadyPromise;
+              if (!backsoundProfileReady || backsoundProfileError) {
+                throw new Error(backsoundProfileError || 'backsound profile 未就绪');
+              }
+              const capture = await recordingAudio.startMicrophoneCapture({ showAlertOnFailure: true });
+              setAudioInputWarningMonitorActive(true);
+              await captureAutomaticTactileCalibration();
+              recordingUiPhaseOverride = '';
+              applyRecordingStatus({ ...lastRecordingStatus, status: 'starting' });
+
+              const audioStarted = await recordingAudio.startBackingAudio({ showAlertOnFailure: true });
+
+              if (!audioStarted) {
+                await recordingAudio.stopMicrophoneCapture({ discard: true });
+                applyRecordingStatus(previousStatus);
+                return;
+              }
+
+              const status = await recordingAudio.emitSocketAction('recording:start', {
+                captureAnchorUnixMs: capture.captureAnchorUnixMs,
+                captureAnchorIso: capture.captureAnchorIso
+              });
+
+              if (status) {
+                applyRecordingStatus(status);
+              }
+            } catch (error) {
+              recordingUiPhaseOverride = '';
+              calibrationRequestPending = false;
+              applyCalibrationButtonState();
+              console.error('[Microphone Capture] 启动失败:', error);
+              await recordingAudio.abortActiveCapture();
+              applyRecordingStatus(previousStatus);
+              setAudioInputWarningText(`\u9ea6\u514b\u98ce\u542f\u52a8\u5931\u8d25\uff1a${error && error.message ? error.message : String(error)}`);
+
+              if (error && error.message) {
+                window.alert(error.message);
+              }
+            }
+            return;
+          }
+
+          recordingUiPhaseOverride = 'startCue';
+          applyRecordingStatus(lastRecordingStatus);
+
+          try {
+            await recordingAudio.playCueAudio(START_RECORDING_CUE_URL, {
+              showAlertOnFailure: false,
+              volumeIntensity: AUDIO_VOLUME_INTENSITY.startRecording
+            });
+            await captureAutomaticTactileCalibration();
+            recordingUiPhaseOverride = '';
+            applyRecordingStatus({ ...lastRecordingStatus, status: 'starting' });
+
+            await backsoundProfileReadyPromise;
+            if (!backsoundProfileReady || backsoundProfileError) {
+              throw new Error(backsoundProfileError || 'backsound profile 未就绪');
+            }
+            const capture = await recordingAudio.startMicrophoneCapture({ showAlertOnFailure: true });
+            setAudioInputWarningMonitorActive(true);
+            const audioStarted = await recordingAudio.startBackingAudio({ showAlertOnFailure: true });
+
+            if (!audioStarted) {
+              await recordingAudio.stopMicrophoneCapture({ discard: true });
+              applyRecordingStatus(previousStatus);
+              return;
+            }
+
+            const status = await recordingAudio.emitSocketAction('recording:start', {
+              captureAnchorUnixMs: capture.captureAnchorUnixMs,
+              captureAnchorIso: capture.captureAnchorIso
+            });
+
+            if (status) {
+              applyRecordingStatus(status);
+            }
+          } catch (error) {
+            recordingUiPhaseOverride = '';
+            calibrationRequestPending = false;
+            applyCalibrationButtonState();
+            console.error('[Microphone Capture] 启动失败:', error);
+            await recordingAudio.abortActiveCapture();
+            applyRecordingStatus(previousStatus);
+            setAudioInputWarningText(`\u9ea6\u514b\u98ce\u542f\u52a8\u5931\u8d25\uff1a${error && error.message ? error.message : String(error)}`);
+
+            if (error && error.message) {
+              window.alert(error.message);
+            }
+          }
+        });
+      }
+
+      async function stopRecording() {
+        const sessionId = lastRecordingStatus.activeSession && lastRecordingStatus.activeSession.sessionId;
+        recordingAudio.stopBackingAudio({ reset: true });
+        recordingUiPhaseOverride = 'stopping';
+        applyRecordingStatus(lastRecordingStatus);
+
+        const stopStatusPromise = recordingAudio.emitSocketAction('recording:stop').catch((error) => {
+          console.error('[Recording] 停止采集失败:', error);
+          throw error;
+        });
+
+        try {
+          const capture = await recordingAudio.stopMicrophoneCapture({ discard: false });
+          const status = await stopStatusPromise;
+
+          if (status) {
+            applyRecordingStatus(status);
+          }
+
+          if (!DIRECT_CALIBRATION_PROMPT_MODE) {
+            recordingUiPhaseOverride = 'stopCue';
+            applyRecordingStatus(lastRecordingStatus);
+            try {
+              await recordingAudio.playCueAudio(STOP_RECORDING_CUE_URL, {
+                showAlertOnFailure: false,
+                volumeIntensity: AUDIO_VOLUME_INTENSITY.stopRecording
+              });
+            } catch (cueError) {
+              console.error('[Recording] 结束提示音播放失败:', cueError);
+              if (cueError && cueError.message) {
+                window.alert(cueError.message);
+              }
+            }
+          }
+          recordingUiPhaseOverride = '';
+          applyRecordingStatus(lastRecordingStatus);
+
+          if (sessionId && capture && capture.blob && capture.blob.size > 0) {
+            await recordingAudio.uploadMicrophoneCapture(sessionId, capture);
+          }
+        } catch (error) {
+          recordingUiPhaseOverride = '';
+          applyRecordingStatus(lastRecordingStatus);
+          console.error('[Microphone Capture] 结束或上传失败:', error);
+
+          if (error && error.message) {
+            window.alert(error.message);
+          }
+        }
+      }
+
+      if (stopRecordingButton) {
+        stopRecordingButton.addEventListener('click', async () => {
+          if (stopRecordingButton.disabled) {
+            return;
+          }
+
+          await stopRecording();
+        });
+      }
+
+      failLastRecordingButtons.forEach((failLastRecordingButton) => {
+        failLastRecordingButton.addEventListener('click', async () => {
+          if (failLastRecordingButton.disabled) {
+            return;
+          }
+
+          failLastRequestPending = true;
+          applyRecordingStatus(lastRecordingStatus);
+
+          try {
+            const status = await recordingAudio.emitSocketAction('recording:fail-last', {
+              failReasonCode: failLastRecordingButton.dataset.failReasonCode || '',
+              failReason: failLastRecordingButton.dataset.failReason || ''
+            });
+            if (status) {
+              applyRecordingStatus(status);
+            }
+          } catch (error) {
+            console.error('[Recording] 标记上一条 failed 失败:', error);
+
+            if (error && error.message) {
+              window.alert(error.message);
+            }
+          } finally {
+            failLastRequestPending = false;
+            applyRecordingStatus(lastRecordingStatus);
+          }
+        });
+      });
+
+      applyRecordingStatus(lastRecordingStatus);
+    }
+
+    function initializeCalibrationControls() {
+      if (calibrationButton) {
+        calibrationButton.addEventListener('click', () => {
+          if (calibrationButton.disabled) {
+            return;
+          }
+
+          calibrationRequestPending = true;
+          applyCalibrationButtonState();
+          socket.emit('calibration:capture');
+        });
+      }
+
+      applyCalibrationButtonState();
+    }
+
+    function updateBlockStats(status) {
+      if (!blockStatsEl) {
+        return;
+      }
+
+      const stats = status?.blockStats;
+      if (!stats) {
+        blockStatsEl.hidden = true;
+        blockStatsEl.textContent = '';
+        return;
+      }
+
+      const successful = Number(stats.successfulSessionCount) || 0;
+      const operationFailed = Number(stats.operationFailedSessionCount) || 0;
+      const otherFailed = Number(stats.otherFailedSessionCount) || 0;
+      blockStatsEl.textContent = `\u672cblock\uff1a\u6210\u529f ${successful} \u6761\uff0c\u64cd\u4f5cfail ${operationFailed} \u6761\uff0c\u5176\u4ed6fail ${otherFailed} \u6761`;
+      blockStatsEl.hidden = false;
+    }
+
+    function applyRecordingStatus(status) {
+      lastRecordingStatus = status && typeof status === 'object'
+        ? status
+        : { status: 'idle' };
+
+      const phase = recordingUiPhaseOverride || lastRecordingStatus.status || 'idle';
+      const isRecording = phase === 'recording';
+      const isStartCue = phase === 'startCue';
+      const isAutoCalibrating = phase === 'autoCalibrating';
+      const isStopCue = phase === 'stopCue';
+      const isBusy = isStartCue || isAutoCalibrating || isStopCue || phase === 'starting' || phase === 'stopping';
+      const isConnected = socket.connected;
+      const canUseBacksound = backsoundProfileReady && !backsoundProfileError;
+      const lastCompletedSession = lastRecordingStatus.lastCompletedSession;
+      const lastCompletedFailed = Boolean(
+        lastCompletedSession
+        && (
+          lastCompletedSession.fail
+          || lastCompletedSession.failed
+          || lastCompletedSession.status === 'failed'
+        )
+      );
+
+      if (startRecordingButton) {
+        startRecordingButton.disabled = !isConnected || isRecording || isBusy || !canUseBacksound;
+        startRecordingButton.classList.toggle('is-recording', isRecording);
+        startRecordingButton.textContent = isStartCue
+          ? '播放开始提示...'
+          : (
+            isAutoCalibrating
+              ? '自动清零中...'
+              : (
+                phase === 'starting'
+                  ? '启动中...'
+                  : (
+                    isRecording
+                      ? '采集中'
+                      : (isStopCue ? '结束提示中...' : (canUseBacksound ? '开始采集' : '提示音配置错误'))
+                  )
+              )
+          );
+        startRecordingButton.title = canUseBacksound ? '' : backsoundProfileError;
+      }
+
+      if (stopRecordingButton) {
+        stopRecordingButton.disabled = !isConnected || !isRecording || isBusy;
+        stopRecordingButton.textContent = isStopCue
+          ? '播放结束提示...'
+          : (phase === 'stopping' ? '停止中...' : '结束采集');
+      }
+
+      failLastRecordingButtons.forEach((failLastRecordingButton) => {
+        failLastRecordingButton.disabled = !isConnected
+          || isRecording
+          || isBusy
+          || !lastCompletedSession
+          || lastCompletedFailed
+          || failLastRequestPending;
+        failLastRecordingButton.textContent = failLastRequestPending
+          ? '标记中...'
+          : (failLastRecordingButton.dataset.failReasonCode === 'other_failed' ? '其他fail' : '操作fail');
+      });
+
+      recordingAudio.syncBackingAudioForRecordingState({ phase, isConnected });
+      updateBlockStats(lastRecordingStatus);
+      setDataValidityMonitorActive(isRecording);
+      const audioDiagnostics = typeof recordingAudio.getAudioInputDiagnostics === 'function'
+        ? recordingAudio.getAudioInputDiagnostics()
+        : null;
+      setAudioInputWarningMonitorActive(isRecording || Boolean(audioDiagnostics && audioDiagnostics.active && !audioDiagnostics.complete));
+      applyCalibrationButtonState();
+    }
+
+    function applyCalibrationButtonState() {
+      if (!calibrationButton) {
+        return;
+      }
+
+      const phase = recordingUiPhaseOverride || lastRecordingStatus.status || 'idle';
+      const isRecordingBusy = phase === 'startCue'
+        || phase === 'autoCalibrating'
+        || phase === 'recording'
+        || phase === 'starting'
+        || phase === 'stopping'
+        || phase === 'stopCue';
+      const isConnected = socket.connected;
+      const canCalibrate = isConnected && !isRecordingBusy && !calibrationRequestPending;
+
+      calibrationButton.disabled = !canCalibrate;
+      calibrationButton.classList.toggle('is-active', Boolean(lastCalibrationStatus.active));
+      calibrationButton.textContent = calibrationRequestPending ? 'Calibration...' : 'Calibration';
+      calibrationButton.title = lastCalibrationWarning
+        ? `Calibration 警告: ${lastCalibrationWarning}`
+        : (
+          lastCalibrationStatus.active && lastCalibrationStatus.appliedAt
+            ? `当前零点时间: ${new Date(lastCalibrationStatus.appliedAt).toLocaleTimeString('zh-CN', { hour12: false })}`
+            : '记录当前双手压力帧作为零点'
+        );
+    }
+
+    function setActiveRightView(viewName) {
+      activeRightView = rightViewPanels.has(viewName) ? viewName : 'raw';
+
+      rightViewButtons.forEach((button) => {
+        const isActive = button.dataset.view === activeRightView;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', String(isActive));
+      });
+
+      rightViewPanels.forEach((panel, panelName) => {
+        if (!panel) {
+          return;
+        }
+
+        const isActive = panelName === activeRightView;
+        panel.classList.toggle('is-active', isActive);
+
+        if (isActive) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', 'hidden');
+        }
+      });
+    }
+
+    socket.on('connect', () => {
+      console.log('[Socket.io] 已连接到服务器');
+      document.getElementById('status').classList.add('connected');
+      document.getElementById('status-text').textContent = '已连接';
+      applyRecordingStatus(lastRecordingStatus);
+    });
+
+    socket.on('disconnect', () => {
+      console.log('[Socket.io] 已断开连接');
+      document.getElementById('status').classList.remove('connected');
+      document.getElementById('status-text').textContent = '已断开';
+      calibrationRequestPending = false;
+      void recordingAudio.abortActiveCapture();
+      applyRecordingStatus(lastRecordingStatus);
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('[Socket.io] 连接错误:', error);
+      document.getElementById('status-text').textContent = '连接错误';
+      void recordingAudio.abortActiveCapture();
+    });
+
+    socket.on('error', (error) => {
+      console.error('[Socket.io] 错误:', error);
+    });
+
+    socket.on('video_status', (status) => {
+      videoStreamManager.handleStatus(status);
+    });
+
+    socket.on('recording:status', (status) => {
+      applyRecordingStatus(status);
+    });
+
+    socket.on('recording:error', (payload) => {
+      console.error('[Recording] 操作失败:', payload);
+      void recordingAudio.abortActiveCapture();
+      if (payload && payload.message) {
+        window.alert(payload.message);
+      }
+    });
+
+    socket.on('calibration:status', (status) => {
+      calibrationRequestPending = false;
+      lastCalibrationStatus = status && typeof status === 'object'
+        ? status
+        : { active: false, appliedAt: 0 };
+      if (lastCalibrationStatus.active) {
+        lastCalibrationWarning = '';
+      }
+      applyCalibrationButtonState();
+    });
+
+    socket.on('calibration:error', (payload) => {
+      calibrationRequestPending = false;
+      lastCalibrationWarning = payload && payload.message ? payload.message : '';
+      applyCalibrationButtonState();
+      if (payload && payload.message) {
+        window.alert(payload.message);
+      }
+    });
+
+    socket.on('calibration:warning', (payload) => {
+      if (payload && payload.message) {
+        lastCalibrationWarning = payload.message;
+        applyCalibrationButtonState();
+        window.alert('Calibration 已执行\n\n' + payload.message);
+      }
+    });
+
+    // Manus 骨骼数据
+    socket.on('manus_skeleton', (data) => {
+      if (data && data.hand) {
+        if (data.hand === 'left' || data.hand === 'right') {
+          noteDataValidityFrame(`manus:${data.hand}`, buildManusValiditySignature(data));
+        }
+        manusLatest.set(data.hand, data);
+        scheduleCombinedRender();
+      }
+    });
+
+    // Vive Tracker 实时位姿
+    socket.on('vive_tracker_pose', (data) => {
+      if (data && data.role) {
+        const validityKey = getViveDataValidityKey(data);
+        if (validityKey) {
+          noteDataValidityFrame(validityKey, buildViveValiditySignature(data));
+        }
+        viveLatest.set(data.role, data);
+        scheduleCombinedRender();
+      }
+    });
+    // 批量处理更新，使用 requestAnimationFrame 优化性能
+    socket.on('pressure_update', (data) => {
+      console.log(`[数据] 收到 ${data.device} 数据`);
+      const validityKey = getTactileDataValidityKey(data);
+      if (validityKey) {
+        noteDataValidityFrame(validityKey, buildTactileValiditySignature(data));
+      }
+      rawDataPanel.append(data);
+      scheduleCombinedRender();
+
+      if (typeof data.timestamp === 'number') {
+        tactileTimeline.push({ timestamp: data.timestamp, device: data.device });
+        if (tactileTimeline.length > MAX_TIMELINE_SIZE) {
+          tactileTimeline.splice(0, tactileTimeline.length - MAX_TIMELINE_SIZE);
+        }
+      }
+
+      pendingUpdates[data.device] = data;
+
+      if (!animationFrameId) {
+        animationFrameId = requestAnimationFrame(() => {
+          Object.values(pendingUpdates).forEach(update => {
+            if (update.device === '左手') {
+              updateHandDisplay('left', update.pressureData, update.stats);
+            } else if (update.device === '右手') {
+              updateHandDisplay('right', update.pressureData, update.stats);
+            }
+          });
+          pendingUpdates = {};
+          animationFrameId = null;
+        });
+      }
+    });
+
+    socket.on('video_frame', (frame) => {
+      videoStreamManager.handleFrame(frame);
+    });
+
+    function updateHandDisplay(hand, pressureData, stats) {
+      const renderer = handRenderers[hand];
+      if (renderer) {
+        renderer.render(pressureData);
+      }
+
+      // 更新统计信息
+      const suffix = hand === 'left' ? '-left' : '-right';
+      const maxElement = document.getElementById('max' + suffix);
+      const avgElement = document.getElementById('avg' + suffix);
+      const activeElement = document.getElementById('active' + suffix);
+
+      if (maxElement) {
+        maxElement.textContent = stats && stats.max != null ? stats.max : 0;
+      }
+
+      if (avgElement) {
+        avgElement.textContent = stats && stats.avg != null ? stats.avg : 0;
+      }
+
+      // 活跃传感器数（从已有数据计算）
+      const activeSensors = (pressureData || []).filter(p => p > 10).length;
+      if (activeElement) {
+        activeElement.textContent = activeSensors;
+      }
+    }
+
+    function findClosestTactile(targetTs) {
+      if (tactileTimeline.length === 0) {
+        return null;
+      }
+
+      let closest = tactileTimeline[0];
+      let minDelta = Math.abs(closest.timestamp - targetTs);
+
+      for (let i = tactileTimeline.length - 1; i >= 0; i--) {
+        const item = tactileTimeline[i];
+        const delta = Math.abs(item.timestamp - targetTs);
+        if (delta < minDelta) {
+          minDelta = delta;
+          closest = item;
+        }
+
+        // 由于时间序列按接收顺序追加，提前终止可减少计算量
+        if (item.timestamp < targetTs && delta > minDelta) {
+          break;
+        }
+      }
+
+      return closest;
+    }
+
+    // 初始化
+    window.TactileHeatmap.setupCanvasInteraction({ canvasId: 'canvas-left', hand: 'left', handRenderers });
+    window.TactileHeatmap.setupCanvasInteraction({ canvasId: 'canvas-right', hand: 'right', handRenderers });
+
+    // 初始画面
+    handRenderers.left.clear();
+    handRenderers.right.clear();
+  </script>
+</body>
+</html>

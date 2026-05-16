@@ -1,0 +1,27 @@
+{
+  "generator": "scripts/generate_backsound.py",
+  "designVersion": "collector_spread_signature_v2",
+  "collectorId": "collector_04",
+  "seed": 202605060824,
+  "signatureSeed": 202605060824,
+  "durationSeconds": 3.0,
+  "sampleRateHz": 48000,
+  "channelCount": 1,
+  "signatureStartS": 0.5,
+  "signatureDurationS": 2.5,
+  "syncHeadDurationS": 0.18,
+  "carrierBandHz": [
+    4200.0,
+    14200.0
+  ],
+  "matchBandHz": [
+    3500.0,
+    14500.0
+  ],
+  "designSummary": {
+    "silence": "0.5s leading silence",
+    "syncHead": "seed-specific high-frequency sync head",
+    "body": "seed-specific high-frequency spread-spectrum hop/chip signature",
+    "matching": "designed for collector identity rejection with short-window NCC matching"
+  }
+}

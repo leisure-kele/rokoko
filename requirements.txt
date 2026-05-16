@@ -1,0 +1,43 @@
+# X-Glove 多模态数据采集 - Python 依赖
+#
+# 推荐安装方式：
+#   conda create -n robot python=3.10
+#   conda activate robot
+#   pip install -r requirements.txt
+#
+# 离线对齐流水线还需要系统工具 FFmpeg：
+#   conda install -c conda-forge ffmpeg
+
+# 核心数值与信号处理
+numpy==2.2.6
+scipy>=1.10
+h5py>=3.8
+
+# MCAP 导出与 DJI 可视化辅助
+mcap>=1.2
+opencv-python==4.10.0.84
+lerobot==0.4.4
+
+# LeRobot 0.4.4 resolver anchors
+accelerate==1.13.0
+datasets==4.8.5
+diffusers==0.35.2
+dill==0.4.1
+einops==0.8.2
+fsspec==2026.2.0
+gymnasium==1.3.0
+h11==0.16.0
+huggingface-hub==0.35.3
+httpcore==1.0.9
+httpx==0.28.1
+imageio==2.37.3
+multiprocess==0.70.19
+opencv-python-headless==4.10.0.84
+rerun-sdk==0.26.2
+torch==2.10.0
+torchvision==0.25.0
+
+# Vive Tracker 读取（import 名为 xr）
+pyopenxr>=1.0
+
+# Manus Python SDK 客户端仅使用标准库 + ManusSDK_v3.1.1/ 中的厂商 DLL。

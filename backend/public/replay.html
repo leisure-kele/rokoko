@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>&#25968;&#25454;&#22238;&#25918; - SSR &#22810;&#27169;&#24577;&#37319;&#38598;</title>
+  <style>
+    :root {
+      --bg: #090b0b;
+      --panel: #111413;
+      --panel-deep: #080a0a;
+      --panel-soft: #181b1a;
+      --border: rgba(255, 255, 255, 0.11);
+      --muted: #9ba6a3;
+      --text: #f3f6f4;
+      --accent: #42d6a4;
+      --accent-2: #f0b84c;
+      --blue: #66b8ff;
+      --green: #5fe08d;
+      --line: rgba(255, 255, 255, 0.1);
+      --shadow: 0 20px 56px rgba(0, 0, 0, 0.34);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: "Microsoft YaHei UI", "Noto Sans SC", Arial, sans-serif;
+      color: var(--text);
+      background:
+        linear-gradient(120deg, rgba(66, 214, 164, 0.08), transparent 34%),
+        linear-gradient(180deg, #101211, var(--bg));
+      overflow: hidden;
+    }
+
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: 64px minmax(0, 1fr);
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.1fr) auto auto minmax(180px, 2fr) auto auto auto;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(11, 13, 13, 0.96);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+    }
+
+    .session-select,
+    .speed-select {
+      min-width: 0;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: #171a19;
+      padding: 0 10px;
+    }
+
+    .text-button,
+    .nav-link {
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--text);
+      background: #171a19;
+      padding: 0 14px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .text-button.primary {
+      border-color: rgba(66, 214, 164, 0.55);
+      background: rgba(41, 105, 80, 0.34);
+    }
+
+    .time-range {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .time-readout {
+      min-width: 132px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .replay-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 8px;
+      min-height: 0;
+      padding: 8px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 28%),
+        #0b0d0d;
+    }
+
+    .replay-left,
+    .replay-right {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      gap: 8px;
+    }
+
+    .replay-left {
+      grid-template-rows: minmax(0, 1.12fr) minmax(210px, 0.88fr);
+    }
+
+    .replay-right {
+      grid-template-rows: minmax(260px, 0.92fr) minmax(0, 1.08fr);
+    }
+
+    .panel,
+    .sub-panel {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .expandable-panel {
+      cursor: zoom-in;
+    }
+
+    .expandable-panel.is-expanded {
+      position: fixed;
+      inset: 14px;
+      z-index: 1002;
+      width: auto;
+      height: auto;
+      margin: 0;
+      cursor: default;
+      border-radius: 10px;
+      box-shadow: 0 32px 96px rgba(0, 0, 0, 0.62);
+    }
+
+    .panel-expanded-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1001;
+      display: none;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+    }
+
+    body.has-expanded-panel {
+      overflow: hidden;
+    }
+
+    body.has-expanded-panel .panel-expanded-backdrop {
+      display: block;
+    }
+
+    .panel-expand-close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 6;
+      display: none;
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 7px;
+      color: #edf5f1;
+      background: rgba(6, 8, 8, 0.78);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .expandable-panel.is-expanded > .panel-expand-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .panel-expand-close:hover {
+      border-color: rgba(66, 214, 164, 0.55);
+      background: rgba(21, 45, 37, 0.92);
+    }
+
+    .panel::before,
+    .sub-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      border-radius: inherit;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .panel-wrist {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      border: 0;
+      background: transparent;
+    }
+
+    .panel-title {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 2;
+      padding: 5px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: #edf5f1;
+      background: rgba(9, 11, 11, 0.72);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(10px);
+    }
+
+    .video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      background:
+        radial-gradient(circle at center, rgba(255, 255, 255, 0.045), transparent 58%),
+        var(--panel-deep);
+    }
+
+    .empty-state {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      color: var(--muted);
+      background:
+        linear-gradient(135deg, rgba(66, 214, 164, 0.08), rgba(240, 184, 76, 0.05)),
+        var(--panel-deep);
+      text-align: center;
+      font-size: 15px;
+    }
+
+    .empty-state.is-hidden {
+      display: none;
+    }
+
+    .tactile-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      height: 100%;
+      padding: 52px 10px 10px;
+      background: var(--panel);
+    }
+
+    .hand-box {
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 28px;
+      gap: 4px;
+    }
+
+    .hand-box canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: block;
+      background: #0d0f0f;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 6px;
+    }
+
+    .hand-label {
+      color: var(--muted);
+      text-align: center;
+      line-height: 28px;
+      font-size: 13px;
+    }
+
+    .data-layout {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) 74px;
+      height: 100%;
+      padding: 52px 10px 10px;
+      gap: 8px;
+      background: var(--panel);
+    }
+
+    .hand-data-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 6px;
+      background:
+        linear-gradient(180deg, rgba(66, 214, 164, 0.04), transparent 45%),
+        #080a0a;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .hand-data-canvas.is-dragging {
+      cursor: grabbing;
+    }
+
+    .data-readout {
+      margin: 0;
+      padding: 10px;
+      overflow: auto;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 6px;
+      color: #dfe7ea;
+      background: #0b0e0d;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    .status-line {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 10px;
+      z-index: 2;
+      padding: 5px 8px;
+      border-radius: 4px;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.62);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-align: right;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 1000;
+      display: none;
+      max-width: 260px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.84);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 980px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        height: auto;
+        min-height: 100vh;
+        grid-template-rows: auto auto;
+      }
+
+      .toolbar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .time-range,
+      .time-readout {
+        grid-column: 1 / -1;
+        width: 100%;
+        text-align: left;
+      }
+
+      .replay-grid {
+        height: auto;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+      }
+
+      .replay-left,
+      .replay-right {
+        grid-template-rows: none;
+      }
+
+      .panel-head {
+        height: 42vh;
+      }
+
+      .panel-wrist {
+        height: 36vh;
+      }
+
+      .panel-tactile {
+        height: 42vh;
+      }
+
+      .panel-data {
+        height: 50vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="toolbar">
+      <select id="sessionSelect" class="session-select" aria-label="&#36873;&#25321;&#24405;&#21046; session"></select>
+      <button id="refreshButton" class="text-button" type="button">&#21047;&#26032;</button>
+      <button id="playButton" class="text-button primary" type="button">&#25773;&#25918;</button>
+      <input id="timeRange" class="time-range" type="range" min="0" max="1000" value="0" step="1" aria-label="&#22238;&#25918;&#36827;&#24230;">
+      <div id="timeReadout" class="time-readout">00:00.000 / 00:00.000</div>
+      <select id="speedSelect" class="speed-select" aria-label="&#25773;&#25918;&#36895;&#24230;">
+        <option value="0.25">0.25x</option>
+        <option value="0.5">0.5x</option>
+        <option value="1" selected>1x</option>
+        <option value="2">2x</option>
+        <option value="4">4x</option>
+      </select>
+      <a class="nav-link" href="/">&#23454;&#26102;&#37319;&#38598;</a>
+    </header>
+
+    <main class="replay-grid">
+      <div class="replay-left">
+        <section class="panel panel-head">
+          <div class="panel-title">&#22836;&#37096;&#35270;&#35282;</div>
+          <video id="headVideo" class="video" muted playsinline preload="metadata"></video>
+          <div id="headEmpty" class="empty-state">&#26242;&#26080;&#22836;&#37096;&#35270;&#39057;</div>
+          <div id="headStatus" class="status-line">--</div>
+        </section>
+
+        <section class="panel-wrist">
+          <div class="sub-panel">
+            <div class="panel-title">&#24038;&#25163;&#33109;&#35270;&#35282;</div>
+            <video id="leftVideo" class="video" muted playsinline preload="metadata"></video>
+            <div id="leftEmpty" class="empty-state">&#26242;&#26080;&#24038;&#25163;&#33109;&#35270;&#39057;</div>
+            <div id="leftStatus" class="status-line">--</div>
+          </div>
+          <div class="sub-panel">
+            <div class="panel-title">&#21491;&#25163;&#33109;&#35270;&#35282;</div>
+            <video id="rightVideo" class="video" muted playsinline preload="metadata"></video>
+            <div id="rightEmpty" class="empty-state">&#26242;&#26080;&#21491;&#25163;&#33109;&#35270;&#39057;</div>
+            <div id="rightStatus" class="status-line">--</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="replay-right">
+        <section class="panel panel-tactile">
+          <div class="panel-title">&#35302;&#35273;&#21387;&#21147;</div>
+          <div class="tactile-layout">
+            <div class="hand-box">
+              <canvas id="replayCanvasLeft" width="360" height="420"></canvas>
+              <div class="hand-label">&#24038;&#25163;&#21387;&#21147;</div>
+            </div>
+            <div class="hand-box">
+              <canvas id="replayCanvasRight" width="360" height="420"></canvas>
+              <div class="hand-label">&#21491;&#25163;&#21387;&#21147;</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel panel-data">
+          <div class="panel-title">&#25163;&#37096;&#25968;&#25454;</div>
+          <div class="data-layout">
+            <canvas id="handDataCanvas" class="hand-data-canvas" width="720" height="420"></canvas>
+            <pre id="dataReadout" class="data-readout">&#31561;&#24453;&#21152;&#36733;&#22238;&#25918;&#25968;&#25454;...</pre>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="panel-expanded-backdrop" data-panel-backdrop></div>
+  <div id="tooltip" class="tooltip"></div>
+  <script src="/js/heatmap.js"></script>
+  <script src="/vendor/three/build/three.min.js"></script>
+  <script src="/js/replay.js?v=manus-core-view-20260501-no-audio-toggle"></script>
+</body>
+</html>
